@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>GestEdu - Comptabilité École de la N'sele</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
+        body { background: #f0f7ff; margin: 0; padding: 20px; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .connection-status { position: fixed; top: 10px; right: 10px; z-index: 9999; background: white; padding: 8px 16px; border-radius: 40px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; }
+        .led { width: 12px; height: 12px; border-radius: 50%; background-color: #2ecc71; box-shadow: 0 0 5px #2ecc71; }
+        .splash-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #0a2b44 0%, #1e3c72 100%); display: flex; align-items: center; justify-content: center; z-index: 1000; transition: opacity 0.5s ease; }
+        .splash-content { text-align: center; color: white; padding: 20px; }
+        .splash-title { font-size: 2rem; font-weight: 800; margin-bottom: 10px; }
+        .splash-subtitle { font-size: 3rem; font-weight: 900; margin: 20px 0; background: linear-gradient(135deg, #f9c74f, #f9844a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .enter-btn { background: #f9c74f; border: none; padding: 15px 40px; font-size: 1.3rem; font-weight: bold; color: #1e3c72; border-radius: 50px; cursor: pointer; }
+        .loader-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 43, 68, 0.95); display: flex; align-items: center; justify-content: center; z-index: 2000; opacity: 0; visibility: hidden; transition: opacity 0.3s ease; }
+        .loader-overlay.active { opacity: 1; visibility: visible; }
+        .engine-loader { text-align: center; color: white; }
+        .engine { position: relative; width: 80px; height: 80px; margin: 0 auto; }
+        .engine-wheel { position: absolute; width: 100%; height: 100%; border: 4px solid rgba(249,199,79,0.3); border-top: 4px solid #f9c74f; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .app-container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 32px; box-shadow: 0 20px 35px -12px rgba(0,0,0,0.15); overflow: hidden; display: none; }
+        .main-header { background: #2c5282; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .main-header h2 { color: white; margin: 0; font-weight: 700; font-size: 1.2rem; }
+        .exit-btn { background: #c44c4c; color: white; border: none; padding: 10px 24px; font-weight: bold; cursor: pointer; border-radius: 40px; }
+        .panels { padding: 28px 24px; background: #ffffff; }
+        .sub-tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 2px solid #e2edf7; flex-wrap: wrap; }
+        .sub-tab-btn { background: none; border: none; padding: 8px 20px; font-weight: 600; cursor: pointer; color: #4a5568; border-radius: 40px; transition: 0.2s; }
+        .sub-tab-btn.active { background: #1e3c72; color: white; }
+        .sub-panel { display: none; animation: fade 0.2s ease; }
+        .sub-panel.active-sub { display: block; }
+        @keyframes fade { from { opacity: 0; transform: translateY(6px);} to { opacity: 1; transform: translateY(0);} }
+        .card { background: #f8fafc; border-radius: 24px; padding: 20px; margin-bottom: 28px; border: 1px solid #e2edf7; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        input, select, textarea, button { border-radius: 40px; padding: 10px 16px; border: 1px solid #cbd5e1; font-size: 0.9rem; }
+        button { background: #1e3c72; color: white; border: none; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        button:hover { opacity: 0.85; }
+        .btn-success { background: #2e7d32; }
+        .btn-warning { background: #e67e22; }
+        .btn-danger { background: #c44c4c; }
+        .btn-secondary { background: #4b6f8e; }
+        .btn-print { background: #6c5ce7; }
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 16px; overflow: auto; margin-top: 15px; }
+        th, td { text-align: left; padding: 12px 8px; border: 1px solid #ddd; vertical-align: middle; }
+        th { background: #1e3c72; color: white; }
+        .badge { background: #e2edf7; padding: 4px 12px; border-radius: 40px; display: inline-block; margin: 3px; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 15px; }
+        .class-group { margin-bottom: 30px; border: 1px solid #e2edf7; border-radius: 16px; overflow: hidden; }
+        .class-header { background: #1e3c72; color: white; padding: 12px 16px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+        .param-row { background: #eef2ff; padding: 15px; border-radius: 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 15px; align-items: center; }
+        .modal-bulletin {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7);
+            display: flex; align-items: center; justify-content: center; z-index: 3000;
+            backdrop-filter: blur(4px);
+        }
+        .modal-bulletin-content {
+            background: white; border-radius: 28px; max-width: 650px; width: 90%; padding: 20px;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.3);
+        }
+        .bulletin-card {
+            font-family: 'Courier New', monospace; background: #fff9ef; padding: 20px; border-radius: 20px;
+            border: 1px solid #f1c40f;
+        }
+        .bulletin-card h2, .bulletin-card h3 { text-align: center; margin: 5px 0; }
+        .bulletin-table { width: 100%; margin: 15px 0; border-collapse: collapse; }
+        .bulletin-table td, .bulletin-table th { border: 1px solid #aaa; padding: 8px; text-align: left; }
+        .sign-line { margin-top: 30px; display: flex; justify-content: space-between; font-style: italic; }
+        .professional-report {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 25px;
+            font-family: 'Segoe UI', monospace;
+            font-size: 1rem;
+            line-height: 1.6;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            white-space: pre-wrap;
+            color: #1e293b;
+        }
+        .stock-table { margin-top: 10px; width: 100%; }
+        .form-step { background: white; border-radius: 20px; padding: 20px; margin-bottom: 20px; border: 1px solid #cbd5e1; }
+        .form-step h4 { margin-top: 0; color: #1e3c72; }
+        @media print { .modal-bulletin-content button, .modal-bulletin-content .no-print { display: none; } .modal-bulletin { position: absolute; background: white; } .bulletin-card { box-shadow: none; } }
+    </style>
+</head>
+<body>
+    <div class="connection-status"><div class="led"></div><span>Sauvegarde auto ✓</span></div>
+    <div class="splash-screen" id="splashScreen"><div class="splash-content"><div class="splash-title">🏫 ÉCOLE DE LA N'SELE</div><div class="splash-subtitle">COMPTABILITÉ & GESTION</div><div class="splash-year">Année scolaire 2026-2027</div><button class="enter-btn" id="enterAppBtn">ACCÉDER</button></div></div>
+    <div class="loader-overlay" id="loaderOverlay"><div class="engine-loader"><div class="engine"><div class="engine-wheel"></div></div><div class="loader-text">Chargement...</div></div></div>
+    
+    <div class="app-container" id="appContainer">
+        <div class="main-header">
+            <h2>💰 GESTION COMPTABLE & ADMINISTRATIVE - ÉCOLE N'SELE</h2>
+            <button class="exit-btn" id="exitAppBtn">EXIT</button>
+        </div>
+        <div class="panels">
+            <div class="sub-tabs">
+                <button class="sub-tab-btn active" data-sub="compta-param">⚙️ Paramètres</button>
+                <button class="sub-tab-btn" data-sub="compta-eleves">📚 Listes Élèves</button>
+                <button class="sub-tab-btn" data-sub="compta-personnel">👥 Personnel</button>
+                <button class="sub-tab-btn" data-sub="compta-paiement-personnel">💵 Paiements personnel</button>
+                <button class="sub-tab-btn" data-sub="compta-paiement">💵 Paiements élèves</button>
+                <button class="sub-tab-btn" data-sub="compta-depenses">📦 Dépenses</button>
+                <button class="sub-tab-btn" data-sub="compta-rapport">📊 Rapport du jour</button>
+                <button class="sub-tab-btn" data-sub="compta-archives">📁 Archives & Rapports</button>
+            </div>
+
+            <!-- Paramètres -->
+            <div id="compta-param" class="sub-panel active-sub">
+                <div class="card"><h3>⚙️ Configuration</h3>
+                    <div class="param-row"><label>💱 Taux USD → CDF</label><input type="number" id="exchangeRateInput" step="5" value="2500" style="width:150px"><button id="saveExchangeRateBtn" class="btn-success">Sauvegarder</button></div>
+                    <div class="param-row"><label>💰 Frais annuels par défaut (USD)</label><input type="number" id="defaultAnnualFees" step="10" value="350" style="width:150px"><button id="saveDefaultFeesBtn" class="btn-success">Appliquer</button></div>
+                    <div class="param-row"><label>📱 WhatsApp Promoteur (+243...)</label><input type="tel" id="globalPromoteurPhone" placeholder="+243XXXXXXXXX" style="width:250px"><button id="savePromoteurPhoneBtn" class="btn-success">Enregistrer</button><button id="testPromoteurMsgBtn" class="btn-secondary">Tester</button></div>
+                    <div class="alert" style="background:#e0f2fe; padding:12px; border-radius:20px;">✅ Sauvegarde automatique permanente.</div>
+                </div>
+            </div>
+
+            <!-- Listes élèves - avec formulaire d'enregistrement étape par étape et tableau complet -->
+            <div id="compta-eleves" class="sub-panel">
+                <div class="card">
+                    <div class="flex-between"><h3>📋 Enregistrement élève étape par étape</h3><div><button id="openAddStudentFormBtn" class="btn-success">➕ Nouvel élève</button></div></div>
+                    <div id="studentFormContainer" style="display:none;" class="form-step">
+                        <h4>📝 Informations élève</h4>
+                        <div class="grid-2">
+                            <input type="text" id="studentName" placeholder="Nom complet *">
+                            <select id="studentSexe"><option value="M">Masculin</option><option value="F">Féminin</option></select>
+                            <select id="studentClass"><option value="">Sélectionner la classe</option>${classList.map(c=>`<option>${c}</option>`).join('')}</select>
+                            <input type="text" id="studentParentName" placeholder="Nom du parent / tuteur">
+                            <input type="tel" id="studentParentPhone" placeholder="Téléphone parent">
+                            <input type="number" id="studentCustomFees" placeholder="Frais annuels (USD - laisser vide pour défaut)" step="10">
+                        </div>
+                        <div class="flex-between" style="margin-top:15px;">
+                            <button id="saveStudentBtn" class="btn-success">💾 Enregistrer l'élève</button>
+                            <button id="cancelStudentFormBtn" class="btn-secondary">Annuler</button>
+                        </div>
+                    </div>
+                    <h3>📊 Tableau des élèves par niveau</h3>
+                    <div id="groupedStudentList"></div>
+                    <div id="totalGeneralEffectif" style="margin-top:20px; font-weight:bold; text-align:center; padding:10px; background:#e2edf7; border-radius:12px;"></div>
+                    <button id="printAllClassesBtn" class="btn-print" style="margin-top:10px;">🖨️ Imprimer tout</button>
+                </div>
+            </div>
+
+            <!-- Personnel -->
+            <div id="compta-personnel" class="sub-panel">
+                <div class="card"><div class="flex-between"><h3>👥 Personnel</h3><div><button id="openAddStaffBtn" class="btn-success">+ Ajouter</button><button id="printStaffListBtn" class="btn-print">🖨️ Imprimer liste</button></div></div>
+                <div id="addStaffForm" style="display:none;" class="grid-2">
+                    <input type="text" id="staffName" placeholder="Nom complet">
+                    <select id="staffCategory"><option value="enseignant">Enseignant</option><option value="administratif">Administratif</option><option value="autre">Autre</option></select>
+                    <input type="text" id="staffRole" placeholder="Fonction">
+                    <input type="tel" id="staffPhone" placeholder="Téléphone">
+                    <input type="number" id="staffSalary" placeholder="Salaire brut mensuel USD">
+                    <button id="saveStaffBtn" class="btn-success">💾 Enregistrer</button>
+                    <button id="cancelStaffBtn" class="btn-secondary">Annuler</button>
+                </div>
+                <div id="staffListContainer"></div>
+                <h3>💰 Paiement salaires (historique global)</h3>
+                <button id="recordStaffPaymentBtn" class="btn-warning">✅ Payer salaires du mois (global)</button>
+                <div id="staffPaymentHistory"></div></div>
+            </div>
+
+            <!-- Paiements personnel individuels -->
+            <div id="compta-paiement-personnel" class="sub-panel">
+                <div class="card">
+                    <div class="flex-between"><h3>💵 PAIEMENTS INDIVIDUELS DU PERSONNEL</h3><div><button id="refreshStaffPayrollBtn" class="btn-secondary">⟳ Rafraîchir</button><button id="printPayrollListBtn" class="btn-print">🖨️ Imprimer liste</button></div></div>
+                    <div id="staffPayrollListContainer"></div>
+                </div>
+            </div>
+
+            <!-- Paiements élèves -->
+            <div id="compta-paiement" class="sub-panel">
+                <div class="card"><h3>💵 Encaissement</h3><div class="grid-2"><label>Classe</label><select id="paymentClassSelect"></select><label>Rechercher</label><input type="text" id="searchStudent" placeholder="Nom..."></div>
+                <select id="paymentStudentSelect" size="5" style="width:100%; height:120px;"></select>
+                <div class="grid-2">
+                    <select id="currencyType"><option value="USD">USD</option><option value="CDF">CDF</option></select>
+                    <input type="number" id="paymentAmountLocal" placeholder="Montant">
+                    <input type="date" id="paymentDate">
+                    <input type="text" id="paymentDesc" placeholder="Rubrique">
+                </div>
+                <div id="conversionPreview" class="badge"></div>
+                <div class="flex-between"><button id="recordPaymentBtn" class="btn-success">Enregistrer</button><button id="sendPaymentWhatsAppBtn" class="btn-secondary">📲 Confirmer parent</button><button id="printPaymentReceiptBtn" class="btn-secondary">🖨️ Reçu</button><button id="printPaymentsHistoryBtn" class="btn-print">📜 Imprimer historique</button></div>
+                <h3>📜 Historique paiements</h3><div id="paymentHistoryList"></div></div>
+            </div>
+
+            <!-- Dépenses, transport, logistique -->
+            <div id="compta-depenses" class="sub-panel">
+                <div class="card"><h3>🚛 Logistique</h3><div class="grid-2"><input type="text" id="logItem" placeholder="Article"><select id="logType"><option value="ENTREE">Entrée</option><option value="SORTIE">Sortie</option></select><input type="number" id="logQty" placeholder="Qté"><input type="number" id="logPrice" placeholder="Prix unit. USD"></div><button id="addLogBtn" class="btn-success">Ajouter</button><div id="logisticsList"></div><h3>📦 État du stock</h3><div id="stockSummary"></div></div>
+                <div class="card"><h3>🚌 Transport</h3><div class="grid-2"><input type="text" id="transportName" placeholder="Nom"><select id="transportCurrency"><option value="USD">USD</option><option value="CDF">CDF</option></select><input type="number" id="transportAmount" placeholder="Montant"><input type="date" id="transportDate"></div><button id="addTransportBtn" class="btn-success">Ajouter</button><div id="transportList"></div><div>Total: <strong id="totalTransports">0</strong> USD</div></div>
+                <div class="card"><h3>💰 Autres dépenses</h3><div class="grid-2"><input type="text" id="expenseMotif" placeholder="Motif"><select id="expenseCurrency"><option value="USD">USD</option><option value="CDF">CDF</option></select><input type="number" id="expenseAmount" placeholder="Montant"><input type="date" id="expenseDate"></div><button id="addExpenseBtn" class="btn-success">Ajouter</button><div id="expenseList"></div><div>Total: <strong id="totalExpenses">0</strong> USD</div></div>
+            </div>
+
+            <!-- Rapport du jour -->
+            <div id="compta-rapport" class="sub-panel">
+                <div class="card"><h3>📈 Situation financière</h3><div id="caisseSituation"></div><button id="sendManualReportBtn" class="btn-warning" style="margin-top:10px;">📨 Envoyer rapport maintenant au promoteur</button><div class="param-row" style="margin-top:15px;"><span>⏰ Envoi automatique chaque jour à <strong>12h30</strong></span></div></div>
+                <div class="card">
+                    <h3>📄 Rapport du jour (prévisualisation professionnelle)</h3>
+                    <div id="dailyReportPreview" class="professional-report"></div>
+                    <button id="simulateAutoReportBtn" class="btn-secondary" style="margin-top:10px;">🔍 Générer aperçu</button>
+                </div>
+            </div>
+
+            <!-- Archives -->
+            <div id="compta-archives" class="sub-panel">
+                <div class="card"><div class="flex-between"><h3>📊 RAPPORTS MENSUELS & ANNUELS</h3><div><button id="clearArchivesBtn" class="btn-danger">🗑️ Vider archives</button><button id="printArchivesBtn" class="btn-print">🖨️ Imprimer archives</button></div></div><div id="monthlyYearlyStats"></div><h3>📁 Détail des rapports journaliers</h3><div id="dailyArchivesList"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== DONNÉES PERSISTANTES ==========
+        let students = []; let payments = []; let logistics = []; let staffMembers = [];
+        let staffPaymentsHistory = [];
+        let individualPayrollRecords = [];
+        let transports = []; let otherExpenses = []; let dailyReportsArchive = [];
+        let exchangeRate = 2500; let defaultAnnualFees = 350; let promoteurPhone = '';
+        const classList = ["1ère Maternelle","2ème Maternelle","3ème Maternelle","1ère Primaire","2ème Primaire","3ème Primaire","4ème Primaire","5ème Primaire","6ème Primaire"];
+
+        function saveAll() { const data = { students, payments, logistics, staffMembers, staffPaymentsHistory, individualPayrollRecords, transports, otherExpenses, dailyReportsArchive, exchangeRate, defaultAnnualFees, promoteurPhone }; localStorage.setItem('gestEduComptaV2', JSON.stringify(data)); const led = document.querySelector('.led'); led.style.backgroundColor = '#2ecc71'; setTimeout(()=>{ if(led) led.style.backgroundColor = '#2ecc71'; },300); }
+        function loadAll() { const saved = localStorage.getItem('gestEduComptaV2'); if(saved) { try { const d = JSON.parse(saved); students = d.students || []; payments = d.payments || []; logistics = d.logistics || []; staffMembers = d.staffMembers || []; staffPaymentsHistory = d.staffPaymentsHistory || []; individualPayrollRecords = d.individualPayrollRecords || []; transports = d.transports || []; otherExpenses = d.otherExpenses || []; dailyReportsArchive = d.dailyReportsArchive || []; exchangeRate = d.exchangeRate || 2500; defaultAnnualFees = d.defaultAnnualFees || 350; promoteurPhone = d.promoteurPhone || ''; } catch(e){} } }
+        function convertToUSD(amount, currency) { return currency === 'USD' ? amount : amount / exchangeRate; }
+        function sendWhatsApp(phone, msg) { if(!phone) return; let clean = phone.replace(/\s/g,''); if(!clean.startsWith('+')) clean = '+' + clean; window.open(`https://wa.me/${clean}?text=${encodeURIComponent(msg)}`, '_blank'); }
+        function showLoader() { document.getElementById('loaderOverlay').classList.add('active'); setTimeout(()=> document.getElementById('loaderOverlay').classList.remove('active'), 500); }
+        function printWithHeader(title, content) { let w = window.open('', '_blank'); w.document.write(`<html><head><title>${title}</title><style>body{font-family:sans-serif;padding:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px}th{background:#1e3c72;color:white}@media print{button{display:none}}</style></head><body><h2>🏫 ÉCOLE DE LA N'SELE</h2><h3>${title}</h3>${content}<p>Date: ${new Date().toLocaleDateString()}</p><button onclick="window.print();setTimeout(()=>window.close(),500)">🖨️ Imprimer / PDF</button></body></html>`); w.document.close(); }
+
+        function getTotalPaidByStudent(studentId) { return payments.filter(p => p.studentId === studentId).reduce((sum, p) => sum + p.amountUSD, 0); }
+        function getEffectiveAnnualFees(student) { return (student.totalFees && student.totalFees > 0) ? student.totalFees : defaultAnnualFees; }
+        
+        // ========== GESTION PAIEMENT PERSONNEL ==========
+        function renderStaffPayrollList() {
+            const container = document.getElementById('staffPayrollListContainer');
+            if(!container) return;
+            if(staffMembers.length === 0) { container.innerHTML = '<p>Aucun membre du personnel. Ajoutez d\'abord dans l\'onglet "Personnel".</p>'; return; }
+            const currentMonth = new Date().toISOString().slice(0,7);
+            let html = `<div style="overflow-x:auto;"><table style="width:100%"><thead><tr><th>Nom</th><th>Fonction</th><th>Téléphone</th><th>Salaire brut (USD)</th><th>Avance (USD)</th><th>Net à payer</th><th>Payé ce mois ?</th><th>Actions</th></tr></thead><tbody>`;
+            staffMembers.forEach(staff => {
+                const existingRecord = individualPayrollRecords.find(r => r.staffId === staff.id && r.month === currentMonth);
+                const isPaid = !!existingRecord;
+                const brut = staff.salary || 0;
+                const avance = existingRecord ? existingRecord.avance : 0;
+                const net = brut - avance;
+                html += `<tr>
+                    <td>${staff.name}</td><td>${staff.role || staff.category}</td><td>${staff.phone || '-'}</td>
+                    <td>${brut.toFixed(2)}</td>
+                    <td><input type="number" id="advance_${staff.id}" class="advance-input" data-id="${staff.id}" value="${avance}" step="10" style="width:90px" ${isPaid ? 'disabled' : ''}></td>
+                    <td class="net-${staff.id}">${net.toFixed(2)}</td>
+                    <td style="text-align:center">${isPaid ? '✅ Payé' : `<input type="checkbox" class="pay-staff-check" data-id="${staff.id}" data-name="${staff.name}" data-phone="${staff.phone || ''}" data-brut="${brut}" data-role="${staff.role||staff.category}">`}</td>
+                    <td>${isPaid ? `<button class="viewBulletinBtn" data-id="${staff.id}" data-month="${currentMonth}" style="margin-right:5px;">📄 Bulletin</button> <button class="sendWhatsAppBulletin" data-id="${staff.id}" data-month="${currentMonth}">📲 WhatsApp</button>` : '--'}</td>
+                </tr>`;
+            });
+            html += `</tbody></table></div><div class="flex-between" style="margin-top:15px;"><button id="bulkPaySelectedBtn" class="btn-success">✅ Payer sélectionnés (crochet)</button></div>`;
+            container.innerHTML = html;
+            document.querySelectorAll('.advance-input').forEach(inp => { inp.addEventListener('input', (e) => { if(inp.disabled) return; const sid = parseInt(inp.dataset.id); const staff = staffMembers.find(s => s.id === sid); if(staff) { let av = parseFloat(inp.value) || 0; let netVal = staff.salary - av; document.querySelector(`.net-${sid}`).innerText = netVal.toFixed(2); } }); });
+            const bulkBtn = document.getElementById('bulkPaySelectedBtn'); if(bulkBtn) bulkBtn.onclick = () => processSelectedPayments(currentMonth);
+            document.querySelectorAll('.viewBulletinBtn').forEach(btn => btn.addEventListener('click', () => { const staffId = parseInt(btn.dataset.id); const month = btn.dataset.month; showBulletin(staffId, month); }));
+            document.querySelectorAll('.sendWhatsAppBulletin').forEach(btn => btn.addEventListener('click', () => { const staffId = parseInt(btn.dataset.id); const month = btn.dataset.month; sendBulletinWhatsApp(staffId, month); }));
+        }
+        function processSelectedPayments(month) { const checkboxes = document.querySelectorAll('.pay-staff-check:checked'); if(checkboxes.length === 0) { alert("Cochez au moins un employé"); return; } let success = false; checkboxes.forEach(cb => { const staffId = parseInt(cb.dataset.id); const staff = staffMembers.find(s => s.id === staffId); if(staff) { const advanceInput = document.getElementById(`advance_${staffId}`); const avance = advanceInput ? parseFloat(advanceInput.value) || 0 : 0; const brut = staff.salary || 0; const net = brut - avance; if(!individualPayrollRecords.find(r => r.staffId === staffId && r.month === month)) { individualPayrollRecords.push({ staffId, month, brut, avance, net, paidDate: new Date().toISOString().slice(0,10), signatureChecked: true }); success = true; } } }); if(success) { saveAll(); renderStaffPayrollList(); renderStaffList(); renderAllCommon(); alert("Paiement(s) enregistré(s) !"); } else alert("Aucun nouveau paiement ajouté."); }
+        function showBulletin(staffId, month) { const record = individualPayrollRecords.find(r => r.staffId === staffId && r.month === month); const staff = staffMembers.find(s => s.id === staffId); if(!record || !staff) return; const modalDiv = document.createElement('div'); modalDiv.className = 'modal-bulletin'; modalDiv.innerHTML = `<div class="modal-bulletin-content"><div class="bulletin-card"><h2>🏫 ÉCOLE DE LA N'SELE</h2><h3>BULLETIN DE PAIE</h3><p><strong>Mois :</strong> ${month}</p><p><strong>Employé :</strong> ${staff.name}</p><p><strong>Fonction :</strong> ${staff.role || staff.category}</p><p><strong>Téléphone :</strong> ${staff.phone || '-'}</p><table class="bulletin-table"><tr><th>Désignation</th><th>Montant (USD)</th></tr><tr><td>Salaire brut</td><td>${record.brut.toFixed(2)}</td></tr><tr><td>Avance / acompte</td><td>${record.avance.toFixed(2)}</td></tr><tr><td><strong>NET À PAYER</strong></td><td><strong>${record.net.toFixed(2)} USD</strong></td></tr></table><div class="sign-line"><span>Date de paie: ${record.paidDate}</span><span>Signature / Reçu: _________________</span></div><div style="text-align:center; margin-top:20px;"><small>Document officiel - Paiement confirmé par crochet.</small></div></div><div class="flex-between" style="margin-top:15px;"><button class="printBulletinBtn">🖨️ Imprimer / PDF</button><button class="closeModalBtn btn-secondary">Fermer</button></div></div>`; document.body.appendChild(modalDiv); modalDiv.querySelector('.closeModalBtn').onclick = () => modalDiv.remove(); modalDiv.querySelector('.printBulletinBtn').onclick = () => { printWithHeader(`Bulletin Paie - ${staff.name} ${month}`, modalDiv.querySelector('.bulletin-card').innerHTML); }; }
+        function sendBulletinWhatsApp(staffId, month) { const record = individualPayrollRecords.find(r => r.staffId === staffId && r.month === month); const staff = staffMembers.find(s => s.id === staffId); if(!record || !staff || !staff.phone) { alert("Numéro manquant."); return; } const msg = `🏫 ÉCOLE N'SELE - BULLETIN DE PAIE\nMois: ${month}\nEmployé: ${staff.name}\nFonction: ${staff.role||staff.category}\nSalaire brut: ${record.brut} USD\nAvance: ${record.avance} USD\nNET PAYÉ: ${record.net} USD\nDate: ${record.paidDate}\n✅ Signature électronique validée.`; sendWhatsApp(staff.phone, msg); }
+
+        // RENDU TABLEAU ÉLÈVES COMPLET AVEC SEXE, FRAIS, PAYÉ, RESTE, ACTIONS MODIFIER
+        function renderGroupedStudentList() {
+            let grouped = {};
+            students.forEach(s => { if(!grouped[s.class]) grouped[s.class] = []; grouped[s.class].push(s); });
+            let html = ''; let total = 0; let totalGlobalFrais = 0; let totalGlobalPaye = 0;
+            for(let cls of classList) {
+                if(grouped[cls]) {
+                    total += grouped[cls].length;
+                    html += `<div class="class-group"><div class="class-header"><span>📚 ${cls} (${grouped[cls].length})</span><button class="print-class-btn" data-class="${cls}" style="background:#f9c74f; color:#1e3c72;">🖨️ Imprimer cette classe</button></div>
+                    <table><thead><tr><th>N°</th><th>Nom</th><th>Sexe</th><th>Parent/Tuteur</th><th>Tél parent</th><th>Frais annuels (USD)</th><th>Total payé (USD)</th><th>Reste annuel (USD)</th><th>Actions</th></tr></thead><tbody>`;
+                    grouped[cls].forEach((s,idx) => {
+                        let frais = getEffectiveAnnualFees(s);
+                        let paid = getTotalPaidByStudent(s.id);
+                        let rest = frais - paid;
+                        totalGlobalFrais += frais; totalGlobalPaye += paid;
+                        html += `<tr>
+                            <td>${idx+1}</td>
+                            <td>${s.name}</td>
+                            <td>${s.sexe || 'M'}</td>
+                            <td>${s.parentName || '-'}</td>
+                            <td>${s.parentPhone || '-'}</td>
+                            <td>${frais.toFixed(2)}</td>
+                            <td>${paid.toFixed(2)}</td>
+                            <td style="color:${rest<0?'green':'red'}">${rest.toFixed(2)}</td>
+                            <td><button class="edit-student-full" data-id="${s.id}" style="background:#f9c74f; color:#1e3c72; margin-right:5px;">✏️ Modifier</button><button class="delete-student" data-id="${s.id}" style="background:#c44c4c;">🗑️</button></td>
+                        </tr>`;
+                    });
+                    html += `</tbody></table></div>`;
+                }
+            }
+            document.getElementById('groupedStudentList').innerHTML = html || '<p>Aucun élève. Utilisez le formulaire pour en ajouter.</p>';
+            document.getElementById('totalGeneralEffectif').innerHTML = `🏫 Effectif total: ${total} élèves | Total frais annuels: ${totalGlobalFrais.toFixed(2)} USD | Total payé: ${totalGlobalPaye.toFixed(2)} USD | Solde global: ${(totalGlobalFrais-totalGlobalPaye).toFixed(2)} USD`;
+            attachStudentEvents();
+        }
+
+        function attachStudentEvents() {
+            document.querySelectorAll('.delete-student').forEach(btn => btn.addEventListener('click', () => { if(confirm("Supprimer définitivement cet élève ?")) { let id = parseInt(btn.dataset.id); students = students.filter(s => s.id !== id); payments = payments.filter(p => p.studentId !== id); saveAll(); renderAllCommon(); } }));
+            document.querySelectorAll('.edit-student-full').forEach(btn => btn.addEventListener('click', () => { let id = parseInt(btn.dataset.id); let s = students.find(s => s.id === id); if(s) { openEditStudentModal(s); } }));
+            document.querySelectorAll('.print-class-btn').forEach(btn => btn.addEventListener('click', () => { let cls = btn.dataset.class; let list = students.filter(s=>s.class===cls); printWithHeader(`Liste ${cls}`, `<table><thead><tr><th>Nom</th><th>Sexe</th><th>Parent</th><th>Tél</th><th>Frais</th><th>Payé</th><th>Reste</th></tr></thead><tbody>${list.map(s=>{let paid=getTotalPaidByStudent(s.id); let frais=getEffectiveAnnualFees(s); return `<tr><td>${s.name}</td><td>${s.sexe||'M'}</td><td>${s.parentName||'-'}</td><td>${s.parentPhone||'-'}</td><td>${frais}</td><td>${paid}</td><td>${(frais-paid).toFixed(2)}</td></tr>`}).join('')}</tbody></table><p>Effectif: ${list.length}</p>`); }));
+        }
+
+        function openEditStudentModal(student) {
+            let newName = prompt("Nouveau nom complet :", student.name);
+            if(newName === null) return;
+            let newSexe = prompt("Sexe (M/F) :", student.sexe || 'M');
+            let newClass = prompt(`Nouvelle classe (${classList.join(", ")}) :`, student.class);
+            if(!classList.includes(newClass)) { alert("Classe invalide"); return; }
+            let newParentName = prompt("Nom du parent/tuteur :", student.parentName || '');
+            let newParentPhone = prompt("Téléphone parent :", student.parentPhone || '');
+            let newFees = prompt("Frais annuels personnalisés (USD, laisser vide pour valeur par défaut) :", student.totalFees ? student.totalFees : '');
+            let updatedStudent = { ...student, name: newName, sexe: newSexe, class: newClass, parentName: newParentName, parentPhone: newParentPhone };
+            if(newFees !== null && newFees !== "" && !isNaN(parseFloat(newFees))) updatedStudent.totalFees = parseFloat(newFees);
+            else delete updatedStudent.totalFees;
+            let index = students.findIndex(s => s.id === student.id);
+            if(index !== -1) students[index] = updatedStudent;
+            saveAll(); renderAllCommon();
+        }
+
+        function saveStudentFromForm() {
+            let name = document.getElementById('studentName').value.trim();
+            if(!name) { alert("Le nom est obligatoire"); return; }
+            let sexe = document.getElementById('studentSexe').value;
+            let cls = document.getElementById('studentClass').value;
+            if(!cls) { alert("Sélectionnez une classe"); return; }
+            let parentName = document.getElementById('studentParentName').value;
+            let parentPhone = document.getElementById('studentParentPhone').value;
+            let customFees = document.getElementById('studentCustomFees').value;
+            let totalFees = customFees ? parseFloat(customFees) : null;
+            students.push({ id: Date.now(), name, sexe, class: cls, parentName, parentPhone, totalFees });
+            saveAll();
+            document.getElementById('studentFormContainer').style.display = 'none';
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentParentName').value = '';
+            document.getElementById('studentParentPhone').value = '';
+            document.getElementById('studentCustomFees').value = '';
+            document.getElementById('studentClass').value = '';
+            renderAllCommon();
+            alert("Élève enregistré avec succès !");
+        }
+
+        function renderAllCommon() { renderGroupedStudentList(); renderPaymentClassFilter(); renderPaymentHistory(); renderLogistics(); renderCaisseSituation(); renderTransportList(); renderExpenseList(); renderStaffList(); renderStaffPaymentHistory(); renderArchivesList(); document.getElementById('exchangeRateInput').value = exchangeRate; document.getElementById('defaultAnnualFees').value = defaultAnnualFees; document.getElementById('globalPromoteurPhone').value = promoteurPhone; const paymentSelect = document.getElementById('paymentClassSelect'); if(paymentSelect) paymentSelect.innerHTML = '<option value="">Toutes classes</option>' + classList.map(c=>`<option>${c}</option>`).join(''); document.getElementById('dailyReportPreview').innerHTML = generateDailyReport().replace(/\n/g,'<br>'); renderStaffPayrollList(); }
+
+        function renderPaymentHistory() { let container = document.getElementById('paymentHistoryList'); if(container) container.innerHTML = `<table><thead><tr><th>Date</th><th>Élève</th><th>USD</th><th>Rubrique</th><th>Actions</th></tr></thead><tbody>${payments.slice().reverse().map(p=>{ let s=students.find(s=>s.id===p.studentId); return `<tr><td>${p.date}</td><td>${s?.name||'?'}</td><td>${p.amountUSD.toFixed(2)}</td><td>${p.description||'-'}</td><td><button class="delete-payment" data-id="${p.id}" style="background:#c44c4c;">🗑️</button></td></tr>` }).join('')}</tbody></table>`; document.querySelectorAll('.delete-payment').forEach(btn => btn.addEventListener('click', () => { let id = parseInt(btn.dataset.id); payments = payments.filter(p=>p.id!==id); saveAll(); renderAllCommon(); })); }
+        function renderLogistics() { let container = document.getElementById('logisticsList'); if(container) container.innerHTML = `<table><thead><tr><th>Article</th><th>Type</th><th>Qté</th><th>Prix unit.</th><th>Total</th><th>Actions</th></tr></thead><tbody>${logistics.map((l,idx)=>`<tr><td>${l.item}</td><td>${l.type}</td><td>${l.qty}</td><td>${l.price} USD</td><td>${(l.qty*l.price).toFixed(2)}</td><td><button class="delete-log" data-idx="${idx}" style="background:#c44c4c;">🗑️</button></td></tr>`).join('')}</tbody></table>`; document.querySelectorAll('.delete-log').forEach(btn => btn.addEventListener('click', () => { logistics.splice(btn.dataset.idx,1); saveAll(); renderAllCommon(); })); let stock = {}; logistics.forEach(l => { stock[l.item] = (stock[l.item]||0) + (l.type==='ENTREE' ? l.qty : -l.qty); }); document.getElementById('stockSummary').innerHTML = Object.keys(stock).length ? `<table class="stock-table"><thead><tr><th>Article</th><th>Stock actuel</th></tr></thead><tbody>${Object.entries(stock).map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>` : '<p>Aucun article en stock.</p>'; }
+        function renderTransportList() { let container = document.getElementById('transportList'); if(container) container.innerHTML = `<table><thead><tr><th>Date</th><th>Nom</th><th>Montant USD</th><th>Actions</th></tr></thead><tbody>${transports.map((t,idx)=>`<tr><td>${t.date}</td><td>${t.name}</td><td>${t.amountUSD.toFixed(2)}</td><td><button class="delete-transport" data-idx="${idx}" style="background:#c44c4c;">🗑️</button></td></tr>`).join('')}</tbody></table>`; document.querySelectorAll('.delete-transport').forEach(btn => btn.addEventListener('click', () => { transports.splice(btn.dataset.idx,1); saveAll(); renderAllCommon(); })); document.getElementById('totalTransports').innerText = transports.reduce((s,t)=>s+t.amountUSD,0).toFixed(2); }
+        function renderExpenseList() { let container = document.getElementById('expenseList'); if(container) container.innerHTML = `<table><thead><tr><th>Date</th><th>Motif</th><th>Montant USD</th><th>Actions</th></tr></thead><tbody>${otherExpenses.map((e,idx)=>`<tr><td>${e.date}</td><td>${e.motif}</td><td>${e.amountUSD.toFixed(2)}</td><td><button class="delete-expense" data-idx="${idx}" style="background:#c44c4c;">🗑️</button></td></tr>`).join('')}</tbody></table>`; document.querySelectorAll('.delete-expense').forEach(btn => btn.addEventListener('click', () => { otherExpenses.splice(btn.dataset.idx,1); saveAll(); renderAllCommon(); })); document.getElementById('totalExpenses').innerText = otherExpenses.reduce((s,e)=>s+e.amountUSD,0).toFixed(2); }
+        function renderStaffList() { let container = document.getElementById('staffListContainer'); if(container) container.innerHTML = `<table><thead><tr><th>Nom</th><th>Catégorie</th><th>Téléphone</th><th>Salaire USD</th><th>Action</th></tr></thead><tbody>${staffMembers.map((s,idx)=>`<tr><td>${s.name}</td><td>${s.category}</td><td>${s.phone||'-'}</td><td>${s.salary||0}</td><td><button class="delStaff" data-idx="${idx}" style="background:#c44c4c;">🗑️</button></td></tr>`).join('')}</tbody></table>`; document.querySelectorAll('.delStaff').forEach(btn => btn.addEventListener('click', () => { staffMembers.splice(btn.dataset.idx,1); individualPayrollRecords = individualPayrollRecords.filter(r => !staffMembers.some(s=>s.id===r.staffId)); saveAll(); renderAllCommon(); })); }
+        function renderStaffPaymentHistory() { let div = document.getElementById('staffPaymentHistory'); if(div) div.innerHTML = staffPaymentsHistory.length ? `<table><thead><tr><th>Mois</th><th>Total payé (USD)</th><th>Action</th></tr></thead><tbody>${staffPaymentsHistory.map((h,idx)=>`<tr><td>${h.month}</td><td>${h.total.toFixed(2)}</td><td><button class="delStaffPay" data-idx="${idx}" style="background:#c44c4c;">🗑️</button></td></tr>`).join('')}</tbody></table>` : '<p>Aucun paiement global.</p>'; document.querySelectorAll('.delStaffPay').forEach(btn => btn.addEventListener('click', () => { staffPaymentsHistory.splice(btn.dataset.idx,1); saveAll(); renderAllCommon(); })); }
+        function renderCaisseSituation() { let entrees = payments.reduce((s,p)=>s+p.amountUSD,0); let sortiesLog = logistics.filter(l=>l.type==='SORTIE').reduce((s,l)=>s+(l.qty*l.price),0); let salairesIndiv = individualPayrollRecords.reduce((s,r)=>s+r.net,0); let transportsTotal = transports.reduce((s,t)=>s+t.amountUSD,0); let depensesTotal = otherExpenses.reduce((s,e)=>s+e.amountUSD,0); let totalSorties = sortiesLog + salairesIndiv + transportsTotal + depensesTotal; document.getElementById('caisseSituation').innerHTML = `<table><tr><th>Entrées (USD)</th><td>${entrees.toFixed(2)}</td></tr><tr><th>Sorties (USD)</th><td>${totalSorties.toFixed(2)}</td></tr><tr><th><strong>Solde</strong></th><td><strong>${(entrees-totalSorties).toFixed(2)} USD</strong></td></tr></table>`; }
+        function renderPaymentClassFilter() { let cls = document.getElementById('paymentClassSelect').value; let term = document.getElementById('searchStudent')?.value.toLowerCase() || ''; let filtered = students.filter(s => (!cls || s.class === cls) && s.name.toLowerCase().includes(term)); document.getElementById('paymentStudentSelect').innerHTML = filtered.map(s => `<option value="${s.id}">${s.name} - ${s.class}</option>`).join(''); }
+        function generateDailyReport(date=new Date()) { const todayStr = date.toISOString().slice(0,10); const paymentsToday = payments.filter(p => p.date === todayStr); const expensesToday = otherExpenses.filter(e => e.date === todayStr); const transportsToday = transports.filter(t => t.date === todayStr); const logSorties = logistics.filter(l => l.type === 'SORTIE' && l.date === todayStr); const totalEntree = paymentsToday.reduce((s,p) => s + p.amountUSD, 0); const totalSortie = [...expensesToday, ...transportsToday, ...logSorties].reduce((s,item) => s + (item.amountUSD || (item.qty * item.price)), 0); const totalEntreesGlobal = payments.reduce((s,p)=>s+p.amountUSD,0); const totalSortiesGlobal = logistics.filter(l=>l.type==='SORTIE').reduce((s,l)=>s+(l.qty*l.price),0) + individualPayrollRecords.reduce((s,h)=>s+h.net,0) + transports.reduce((s,t)=>s+t.amountUSD,0) + otherExpenses.reduce((s,e)=>s+e.amountUSD,0); const solde = totalEntreesGlobal - totalSortiesGlobal; return `🏫 ÉCOLE DE LA N'SELE\n📅 RAPPORT FINANCIER DU ${todayStr}\n\n💰 ENTRÉES DU JOUR: ${totalEntree.toFixed(2)} USD\n📤 SORTIES DU JOUR: ${totalSortie.toFixed(2)} USD\n📌 Détails:\n- Paiements élèves: ${paymentsToday.length} opérations\n- Dépenses diverses: ${expensesToday.length}\n- Transport: ${transportsToday.length}\n- Sorties stock: ${logSorties.length}\n\n📊 SOLDE CAISSE ACTUEL: ${solde.toFixed(2)} USD\n\n🔔 Rapport généré automatiquement.`; }
+        function archiveDailyReport() { const todayStr = new Date().toISOString().slice(0,10); if(dailyReportsArchive.some(r=>r.date===todayStr)) return; dailyReportsArchive.unshift({ date:todayStr, content:generateDailyReport(), timestamp:new Date().toISOString() }); if(dailyReportsArchive.length>365) dailyReportsArchive.pop(); saveAll(); renderArchivesList(); }
+        function sendAutoReportToPromoteur() { if(!promoteurPhone) return false; sendWhatsApp(promoteurPhone, generateDailyReport()); archiveDailyReport(); return true; }
+        function renderArchivesList() { let container = document.getElementById('dailyArchivesList'); if(!container) return; if(dailyReportsArchive.length===0) container.innerHTML = '<p>Aucun rapport archivé.</p>'; else { let html = `<table><thead><tr><th>Date</th><th>Aperçu rapide</th><th>Action</th></tr></thead><tbody>`; dailyReportsArchive.forEach(arch => { html += `<tr><td><strong>${arch.date}</strong></td><td>${arch.content.substring(0,100)}...</td><td><button class="viewArchReport" data-date="${arch.date}" style="background:#1e3c72;">👁️ Voir complet</button></td></tr><tr id="preview-row-${arch.date.replace(/-/g,'')}" style="display:none;"><td colspan="3"><div style="white-space:pre-wrap; background:#f9f9f9; padding:12px;">${arch.content}</div></td></tr>`; }); html += `</tbody></table>`; container.innerHTML = html; document.querySelectorAll('.viewArchReport').forEach(btn=>btn.addEventListener('click',()=>{ let date=btn.dataset.date; let row=document.getElementById(`preview-row-${date.replace(/-/g,'')}`); if(row) row.style.display = row.style.display === 'none' ? 'table-row' : 'none'; })); } let monthlyMap = new Map(); for(let arch of dailyReportsArchive) { let monthKey=arch.date.slice(0,7); if(!monthlyMap.has(monthKey)) monthlyMap.set(monthKey,{totalEntree:0,totalSortie:0}); let match=arch.content.match(/ENTRÉES DU JOUR: ([\d\.]+)/); let matchSortie=arch.content.match(/SORTIES DU JOUR: ([\d\.]+)/); if(match) monthlyMap.get(monthKey).totalEntree += parseFloat(match[1]); if(matchSortie) monthlyMap.get(monthKey).totalSortie += parseFloat(matchSortie[1]); } let monthlyReports = Array.from(monthlyMap.entries()).map(([m,d])=>({month:m,totalEntree:d.totalEntree,totalSortie:d.totalSortie,solde:d.totalEntree-d.totalSortie})); let statsDiv = document.getElementById('monthlyYearlyStats'); if(statsDiv) statsDiv.innerHTML = `<div style="width:100%"><h4>📆 SYNTHÈSE MENSUELLE</h4><table><thead><tr><th>Mois</th><th>Entrées (USD)</th><th>Sorties (USD)</th><th>Solde</th></tr></thead><tbody>${monthlyReports.map(m=>`<tr><td>${m.month}</td><td>${m.totalEntree.toFixed(2)}</td><td>${m.totalSortie.toFixed(2)}</td><td><strong>${m.solde.toFixed(2)}</strong></td></tr>`).join('')}</tbody></table></div>`; }
+
+        function initEvents() {
+            document.getElementById('openAddStudentFormBtn')?.addEventListener('click',()=>{ document.getElementById('studentFormContainer').style.display = 'block'; });
+            document.getElementById('cancelStudentFormBtn')?.addEventListener('click',()=>{ document.getElementById('studentFormContainer').style.display = 'none'; });
+            document.getElementById('saveStudentBtn')?.addEventListener('click',saveStudentFromForm);
+            document.getElementById('openAddStaffBtn')?.addEventListener('click',()=>document.getElementById('addStaffForm').style.display='grid');
+            document.getElementById('saveStaffBtn')?.addEventListener('click',()=>{ let name=document.getElementById('staffName').value; if(name){ staffMembers.push({id:Date.now(),name,category:document.getElementById('staffCategory').value,role:document.getElementById('staffRole').value,phone:document.getElementById('staffPhone').value,salary:parseFloat(document.getElementById('staffSalary').value)||0}); saveAll(); renderAllCommon(); document.getElementById('addStaffForm').style.display='none'; } });
+            document.getElementById('cancelStaffBtn')?.addEventListener('click',()=>document.getElementById('addStaffForm').style.display='none');
+            document.getElementById('recordStaffPaymentBtn')?.addEventListener('click',()=>{ let month=prompt("Mois YYYY-MM",new Date().toISOString().slice(0,7)); if(month){ let total=staffMembers.reduce((s,st)=>s+(st.salary||0),0); if(total>0){ staffPaymentsHistory.push({month,total}); saveAll(); renderAllCommon(); alert(`Paiement global: ${total} USD`); } } });
+            document.getElementById('recordPaymentBtn')?.addEventListener('click',()=>{ let sid=parseInt(document.getElementById('paymentStudentSelect').value); let amt=parseFloat(document.getElementById('paymentAmountLocal').value); let curr=document.getElementById('currencyType').value; if(!sid||isNaN(amt)) return alert("Sélection"); payments.push({id:Date.now(),studentId:sid,amountLocal:amt,currency:curr,amountUSD:convertToUSD(amt,curr),date:document.getElementById('paymentDate').value||new Date().toISOString().slice(0,10),description:document.getElementById('paymentDesc').value}); saveAll(); renderAllCommon(); });
+            document.getElementById('addLogBtn')?.addEventListener('click',()=>{ let item=document.getElementById('logItem').value,type=document.getElementById('logType').value,qty=parseInt(document.getElementById('logQty').value),price=parseFloat(document.getElementById('logPrice').value); if(item&&qty){ logistics.push({item,type,qty,price,date:new Date().toISOString().slice(0,10)}); saveAll(); renderAllCommon(); } });
+            document.getElementById('addTransportBtn')?.addEventListener('click',()=>{ let name=document.getElementById('transportName').value,curr=document.getElementById('transportCurrency').value,amt=parseFloat(document.getElementById('transportAmount').value); if(name&&amt){ transports.push({name,amount:amt,currency:curr,amountUSD:convertToUSD(amt,curr),date:document.getElementById('transportDate').value||new Date().toISOString().slice(0,10)}); saveAll(); renderAllCommon(); } });
+            document.getElementById('addExpenseBtn')?.addEventListener('click',()=>{ let motif=document.getElementById('expenseMotif').value,curr=document.getElementById('expenseCurrency').value,amt=parseFloat(document.getElementById('expenseAmount').value); if(motif&&amt){ otherExpenses.push({motif,amount:amt,currency:curr,amountUSD:convertToUSD(amt,curr),date:document.getElementById('expenseDate').value||new Date().toISOString().slice(0,10)}); saveAll(); renderAllCommon(); } });
+            document.getElementById('saveExchangeRateBtn')?.addEventListener('click',()=>{ let r=parseFloat(document.getElementById('exchangeRateInput').value); if(r>0){ exchangeRate=r; saveAll(); renderAllCommon(); } });
+            document.getElementById('saveDefaultFeesBtn')?.addEventListener('click',()=>{ let f=parseFloat(document.getElementById('defaultAnnualFees').value); if(f>0){ defaultAnnualFees=f; saveAll(); renderAllCommon(); } });
+            document.getElementById('savePromoteurPhoneBtn')?.addEventListener('click',()=>{ promoteurPhone=document.getElementById('globalPromoteurPhone').value; saveAll(); alert("Promoteur enregistré"); });
+            document.getElementById('sendManualReportBtn')?.addEventListener('click',()=>{ if(promoteurPhone) sendAutoReportToPromoteur(); else alert("Numéro promoteur manquant"); });
+            document.getElementById('simulateAutoReportBtn')?.addEventListener('click',()=>{ document.getElementById('dailyReportPreview').innerHTML = generateDailyReport().replace(/\n/g,'<br>'); });
+            document.getElementById('clearArchivesBtn')?.addEventListener('click',()=>{ if(confirm("Vider archives ?")){ dailyReportsArchive=[]; saveAll(); renderArchivesList(); } });
+            document.getElementById('paymentClassSelect')?.addEventListener('change',renderPaymentClassFilter);
+            document.getElementById('searchStudent')?.addEventListener('input',renderPaymentClassFilter);
+            document.getElementById('printAllClassesBtn')?.addEventListener('click',()=>{ let allHtml=''; for(let cls of classList){ let list=students.filter(s=>s.class===cls); if(list.length) allHtml+=`<h3>${cls}</h3><table><thead><tr><th>Nom</th><th>Sexe</th><th>Parent</th><th>Payé</th><th>Reste</th></tr></thead><tbody>${list.map(s=>{let paid=getTotalPaidByStudent(s.id); let frais=getEffectiveAnnualFees(s); return `<tr><td>${s.name}</td><td>${s.sexe||'M'}</td><td>${s.parentName||'-'}</td><td>${paid.toFixed(2)}</td><td>${(frais-paid).toFixed(2)}</td></tr>`}).join('')}</tbody></table>`; } printWithHeader("Tous effectifs", allHtml); });
+            document.getElementById('printStaffListBtn')?.addEventListener('click',()=>{ let html = `<table><thead><tr><th>Nom</th><th>Fonction</th><th>Téléphone</th><th>Salaire brut USD</th></tr></thead><tbody>${staffMembers.map(s=>`<tr><td>${s.name}</td><td>${s.role||s.category}</td><td>${s.phone||'-'}</td><td>${s.salary||0}</td></tr>`).join('')}</tbody></table>`; printWithHeader("Liste du personnel", html); });
+            document.getElementById('printPayrollListBtn')?.addEventListener('click',()=>{ let currentMonth = new Date().toISOString().slice(0,7); let html = `<table><thead><tr><th>Nom</th><th>Salaire brut</th><th>Avance</th><th>Net payé</th><th>Statut</th></tr></thead><tbody>${staffMembers.map(staff=>{ const rec = individualPayrollRecords.find(r=>r.staffId===staff.id && r.month===currentMonth); const brut = staff.salary||0; const avance = rec ? rec.avance : 0; const net = brut - avance; const status = rec ? 'Payé' : 'Non payé'; return `<tr><td>${staff.name}</td><td>${brut}</td><td>${avance}</td><td>${net}</td><td>${status}</td></tr>`; }).join('')}</tbody></table>`; printWithHeader(`Paiements personnel - ${currentMonth}`, html); });
+            document.getElementById('printPaymentsHistoryBtn')?.addEventListener('click',()=>{ let html = `<table><thead><tr><th>Date</th><th>Élève</th><th>Montant USD</th><th>Rubrique</th></tr></thead><tbody>${payments.slice().reverse().map(p=>{ let s=students.find(s=>s.id===p.studentId); return `<tr><td>${p.date}</td><td>${s?.name||'?'}</td><td>${p.amountUSD.toFixed(2)}</td><td>${p.description||'-'}</td></tr>`; }).join('')}</tbody></table>`; printWithHeader("Historique des paiements élèves", html); });
+            document.getElementById('printArchivesBtn')?.addEventListener('click',()=>{ let html = dailyReportsArchive.map(arch=>`<div style="margin-bottom:20px;"><h3>Rapport du ${arch.date}</h3><pre style="white-space:pre-wrap;">${arch.content}</pre></div>`).join(''); printWithHeader("Archives des rapports", html); });
+            document.getElementById('currencyType')?.addEventListener('change',()=>{ let amt=parseFloat(document.getElementById('paymentAmountLocal').value); if(amt){ let curr=document.getElementById('currencyType').value; document.getElementById('conversionPreview').innerText=`≈ ${convertToUSD(amt,curr).toFixed(2)} USD`; } });
+            document.getElementById('sendPaymentWhatsAppBtn')?.addEventListener('click',()=>{ let sid=parseInt(document.getElementById('paymentStudentSelect').value); let s=students.find(s=>s.id===sid); if(s&&s.parentPhone) sendWhatsApp(s.parentPhone, `Paiement reçu: ${document.getElementById('paymentAmountLocal').value} ${document.getElementById('currencyType').value}`); });
+            document.getElementById('printPaymentReceiptBtn')?.addEventListener('click',()=>printWithHeader("Reçu", `<p>Montant: ${document.getElementById('paymentAmountLocal').value}</p>`));
+            document.getElementById('testPromoteurMsgBtn')?.addEventListener('click',()=>{ if(promoteurPhone) sendWhatsApp(promoteurPhone, "Test GestEdu"); else alert("Enregistrez promoteur"); });
+            document.getElementById('refreshStaffPayrollBtn')?.addEventListener('click',()=>renderStaffPayrollList());
+        }
+
+        document.querySelectorAll('.sub-tab-btn').forEach(btn=>btn.addEventListener('click',()=>{ document.querySelectorAll('.sub-tab-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); document.querySelectorAll('.sub-panel').forEach(p=>p.classList.remove('active-sub')); document.getElementById(btn.getAttribute('data-sub')).classList.add('active-sub'); if(btn.getAttribute('data-sub')==='compta-paiement-personnel') renderStaffPayrollList(); }));
+        document.getElementById('enterAppBtn')?.addEventListener('click',()=>{ showLoader(); setTimeout(()=>{ document.getElementById('splashScreen').style.display='none'; document.getElementById('appContainer').style.display='block'; renderAllCommon(); },500); });
+        document.getElementById('exitAppBtn')?.addEventListener('click',()=>{ showLoader(); setTimeout(()=>{ document.getElementById('appContainer').style.display='none'; document.getElementById('splashScreen').style.display='flex'; },500); });
+        loadAll(); initEvents(); renderAllCommon(); setInterval(()=>saveAll(),4000); setInterval(()=>{ let now=new Date(); if(now.getHours()===12 && now.getMinutes()===30) sendAutoReportToPromoteur(); },60000);
+        // Initialisation du select classe dans le formulaire
+        const classSelect = document.getElementById('studentClass');
+        if(classSelect) classSelect.innerHTML = '<option value="">Sélectionner la classe</option>' + classList.map(c=>`<option>${c}</option>`).join('');
+    </script>
+</body>
+</html>
